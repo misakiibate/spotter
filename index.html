@@ -164,7 +164,7 @@ function stop(){clearInterval(timer);running=false}
 function toggle(){if(running){stop();drawSession();return}unlockSound();runTimer()}
 function runTimer(){stop();running=true;let deadline=Date.now()+left*1000;if(phase==='prep')beep();timer=setInterval(()=>{let n=Math.max(0,Math.ceil((deadline-Date.now())/1000));if(n===left)return;left=n;if(left===0){advance();return}if(left<=3)beep();drawSession()},100);drawSession()}
 function advance(){let auto=running;stop();let e=plan[idx];if(phase==='prep'){phase='work';left=e.work;beep(1000,.25)}else if(phase==='work'&&e.rest){phase='rest';left=e.rest;beep(440,.3)}else{idx++;beep(440,.3);if(idx>=plan.length){finishWorkout(false);return}phase='prep';left=3}if(auto)runTimer();else drawSession()}
-function finishWorkout(partial){stop();let done=partial?plan.slice(0,idx+(phase==='rest'||(phase==='work'&&left<plan[idx]?.work)?1:0)):plan;let seconds=partial?Math.max(0,Math.round((Date.now()-workoutStarted)/1000)):state.duration*60;state.history.push({date:new Date().toLocaleDateString(),goal:state.goal,type:state.type,seconds,timestamp:Date.now(),partial,power:done.some(e=>e.n==='Vertical jump and stick'),loads:[...new Set(done.flatMap(loads))]});save();if(!storageOK)alert('Could not save to this device. Browser storage may be unavailable.');tab='Done';render()}function feedback(v){let n=plan[idx].n;recordDifficulty(n,v);state.feedback[n]=Math.max(-3,Math.min(3,(state.feedback[n]||0)+v));save();advance()}function drawSession(){let e=plan[idx];app.innerHTML=`<div class="tag">${idx+1} / ${plan.length} · ${phase==='prep'?'Get ready':phase==='rest'?'Recovery':e.k}</div><progress max="${plan.length}" value="${idx}"></progress><h1 style="font-size:34px">${phase==='prep'?'Get ready: '+e.n:phase==='rest'?'Rest':e.n}</h1><section><div class="big">${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</div><p>${phase==='prep'?'Get into position. '+e.c:phase==='rest'?'Breathe and recover.':e.c}</p>${phase!=='rest'?muscleVisual(e):''}${phase==='work'?helpButton(e)+(e.k!=='Warm-up'&&e.n!=='Easy breathing'?swapButton(idx):''):''}<button class="primary" onclick="toggle()">${running?'Pause':'Resume timer'}</button></section>${phase==='work'?'<p>Finish early or rate difficulty:</p><div class="row"><button onclick="feedback(-1)">Too hard</button><button onclick="feedback(0)">Just right</button><button onclick="feedback(1)">Too easy</button></div>':''}<p><b>Up next:</b> ${esc(plan[idx+(phase===\'prep\'?0:1)]?.n||\'Finish session\')}</p><div class="row"><button onclick="advance()">Next →</button><button onclick="muteWorkout()">${state.muted?\'Sound off\':\'Sound on\'}</button></div><p><button class="primary" onclick="if(confirm(\'Finish and save this workout?\'))finishWorkout(true)">Finish &amp; save workout</button></p><p>Stop if you feel pain, dizziness or lose control.</p>`}
+function finishWorkout(partial){stop();let done=partial?plan.slice(0,idx+(phase==='rest'||(phase==='work'&&left<plan[idx]?.work)?1:0)):plan;let seconds=partial?Math.max(0,Math.round((Date.now()-workoutStarted)/1000)):state.duration*60;state.history.push({date:new Date().toLocaleDateString(),goal:state.goal,type:state.type,seconds,timestamp:Date.now(),partial,power:done.some(e=>e.n==='Vertical jump and stick'),loads:[...new Set(done.flatMap(loads))]});save();if(!storageOK)alert('Could not save to this device. Browser storage may be unavailable.');tab='Done';render()}function feedback(v){let n=plan[idx].n;recordDifficulty(n,v);state.feedback[n]=Math.max(-3,Math.min(3,(state.feedback[n]||0)+v));save();advance()}function drawSession(){let e=plan[idx];app.innerHTML=`<div class="tag">${idx+1} / ${plan.length} · ${phase==='prep'?'Get ready':phase==='rest'?'Recovery':e.k}</div><progress max="${plan.length}" value="${idx}"></progress><h1 style="font-size:34px">${phase==='prep'?'Get ready: '+e.n:phase==='rest'?'Rest':e.n}</h1><section><div class="big">${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</div><p>${phase==='prep'?'Get into position. '+e.c:phase==='rest'?'Breathe and recover.':e.c}</p>${phase!=='rest'?(poseGuide(e)||exerciseVisual(e))+muscleVisual(e):''}${phase==='work'?helpButton(e)+(e.k!=='Warm-up'&&e.n!=='Easy breathing'?swapButton(idx):''):''}<button class="primary" onclick="toggle()">${running?'Pause':'Resume timer'}</button></section>${phase==='work'?'<p>Finish early or rate difficulty:</p><div class="row"><button onclick="feedback(-1)">Too hard</button><button onclick="feedback(0)">Just right</button><button onclick="feedback(1)">Too easy</button></div>':''}<p><b>Up next:</b> ${esc(plan[idx+(phase===\'prep\'?0:1)]?.n||\'Finish session\')}</p><div class="row"><button onclick="advance()">Next →</button><button onclick="muteWorkout()">${state.muted?\'Sound off\':\'Sound on\'}</button></div><p><button class="primary" onclick="if(confirm(\'Finish and save this workout?\'))finishWorkout(true)">Finish &amp; save workout</button></p><p>Stop if you feel pain, dizziness or lose control.</p>`}
 let coachReason='';
 function loads(e){if(e.k==='Stretching'||e.k==='Warm-up'||e.n==='Easy breathing')return [];let n=e.n.toLowerCase(),a=[];if(/push|pike shoulder|plank|bear|weight shift|shoulder tap|quadruped|planche/.test(n))a.push('press','wrist');if(/pull|hang|row|chin/.test(n))a.push('pull');if(/squat|lunge|jump|calf|bridge|step.up/.test(n))a.push('legs');if(/hollow|tuck|compression|leg lift|dead bug|plank|knee raise/.test(n))a.push('core');return a;}
 function recentLoads(){return [...new Set(state.history.filter(h=>h.timestamp&&Date.now()-h.timestamp<24*3600000).flatMap(h=>h.loads||[]))]}
@@ -208,6 +208,96 @@ const visualMoves={
 'Forearm plank':[[[25,30],[40,38],[75,48],[100,59],[120,69]],[[25,30],[40,38],[75,48],[100,59],[120,69]]]
 };
 
+
+function poseGuide(e){
+/* Each pose: head, shoulder, hip, two elbows/hands, two knees/feet. */
+let P={
+stand:[60,18,60,34,60,66,49,50,48,66,71,50,72,66,53,91,53,116,67,91,67,116],
+reach:[60,24,60,40,60,70,48,23,43,5,72,23,77,5,53,94,53,116,67,94,67,116],
+squat:[48,38,52,52,72,79,35,54,20,54,40,60,25,60,46,85,52,116,78,94,79,116],
+calf:[60,12,60,28,60,60,49,45,48,62,71,45,72,62,53,85,53,109,67,85,67,109],
+lunge:[60,24,60,40,60,73,48,54,48,70,72,54,72,70,34,76,34,116,88,99,105,116],
+hinge:[22,48,37,52,75,69,35,75,35,97,47,75,47,97,70,92,70,116,83,92,83,116],
+plank:[20,49,34,58,75,76,34,88,34,116,40,88,40,116,98,94,116,116,100,94,120,116],
+push:[20,83,35,88,75,97,48,101,34,116,54,101,40,116,98,106,116,116,100,106,120,116],
+forearm:[20,75,35,84,75,94,35,116,13,116,43,116,21,116,98,106,116,116,100,106,120,116],
+pike:[25,70,38,60,72,29,34,87,25,116,42,87,33,116,93,72,110,116,99,72,118,116],
+pikeLow:[22,99,37,85,72,35,48,101,25,116,54,101,33,116,93,76,110,116,99,76,118,116],
+quad:[22,57,36,65,82,65,36,91,36,116,43,91,43,116,82,116,110,116,90,116,118,116],
+bird:[22,57,36,65,82,65,16,65,2,65,43,91,43,116,82,116,110,116,104,65,128,65],
+supine:[17,104,32,108,70,108,42,108,55,108,42,113,55,113,91,108,119,108,91,114,119,114],
+hollow:[17,87,31,98,68,108,16,74,3,62,20,78,7,66,91,92,119,75,94,97,122,80],
+tuck:[20,93,34,104,70,108,45,84,60,78,48,88,63,82,77,73,99,86,81,76,103,89],
+dead:[17,104,32,108,70,108,32,83,32,59,19,89,6,70,70,77,94,77,94,100,119,91],
+bridge:[17,104,32,108,70,73,43,112,62,116,43,116,65,116,94,72,105,116,99,74,111,116],
+seat:[40,38,40,54,42,112,28,82,28,116,52,82,52,116,80,112,119,112,80,116,119,116],
+seatLift:[40,38,40,54,42,112,28,82,28,116,52,82,52,116,80,91,119,83,80,95,119,87],
+straddle:[65,39,65,55,65,102,48,78,42,103,82,78,88,103,34,109,5,116,96,109,125,116],
+butterfly:[65,39,65,55,65,102,48,79,61,113,82,79,69,113,31,99,61,116,99,99,69,116],
+hang:[65,43,65,59,65,88,48,36,43,8,82,36,87,8,58,103,58,124,72,103,72,124],
+pull:[65,10,65,26,65,61,39,36,43,8,91,36,87,8,58,89,58,116,72,89,72,116],
+hangKnee:[65,43,65,59,65,88,48,36,43,8,82,36,87,8,91,88,91,112,98,88,98,112],
+hangLeg:[65,43,65,59,65,88,48,36,43,8,82,36,87,8,91,88,124,88,91,94,124,94],
+prone:[17,100,32,108,70,108,17,111,3,111,45,113,60,113,94,108,122,108,94,114,122,114],
+proneLift:[17,89,32,101,70,108,17,81,3,69,45,91,60,80,94,108,122,108,94,114,122,114],
+child:[22,94,36,91,80,91,20,106,4,116,27,109,10,116,62,116,99,116,70,116,107,116],
+side:[18,47,32,58,76,83,32,116,10,116,40,32,48,10,98,99,120,116,100,104,122,116],
+wall:[36,25,48,40,69,76,27,48,8,48,30,56,8,56,85,96,100,116,91,96,106,116],
+wallLow:[19,36,33,49,63,80,40,64,8,48,45,69,8,56,85,98,100,116,91,98,106,116],
+balance:[60,18,60,34,60,66,40,43,20,43,80,43,100,43,55,91,55,116,80,77,66,91],
+arabesque:[24,43,39,49,70,68,22,57,7,57,51,40,66,32,65,91,65,116,99,54,126,42],
+curl:[60,18,60,34,60,66,48,50,48,69,72,50,72,69,53,91,53,116,67,91,67,116],
+curlUp:[60,18,60,34,60,66,48,54,39,35,72,54,81,35,53,91,53,116,67,91,67,116],
+wide:[65,18,65,34,65,66,39,34,12,34,91,34,118,34,40,92,20,116,90,92,110,116],
+quadStretch:[60,18,60,34,60,66,43,47,23,47,75,64,84,84,53,91,53,116,77,92,84,84],
+ham:[40,38,40,54,42,112,60,77,95,109,64,79,99,112,80,112,119,112,80,116,119,116],
+hamFold:[65,73,75,86,42,112,95,94,119,112,99,98,123,112,80,112,119,112,80,116,119,116],
+table:[20,58,34,68,78,68,28,94,28,116,36,94,36,116,98,78,98,116,106,78,106,116],
+kneel:[60,24,60,40,60,76,48,54,48,70,72,54,72,70,60,116,91,116,67,116,98,116]
+};
+let n=e.n.toLowerCase(),a,b,prop='',hold=false;
+let use=(x,y=x,z='')=>{a=x;b=y;prop=z};
+if(/wall push.up/.test(n))use('wall','wallLow','wall');
+else if(/incline/.test(n))use('wall','wallLow','bench');
+else if(/pike.*(push|press|shrug)/.test(n))use('pike','pikeLow');
+else if(/push.up/.test(n))use('plank','push');
+else if(/forearm plank|long.lever plank/.test(n))use('forearm');
+else if(/side plank/.test(n))use('side');
+else if(/pull.up|chin.up|scapular pulls/.test(n))use('hang','pull','bar');
+else if(/active hang/.test(n))use('hang','hang','bar');
+else if(/hanging knee/.test(n))use('hang','hangKnee','bar');
+else if(/hanging straight/.test(n))use('hang','hangLeg','bar');
+else if(/bridge/.test(n))use('supine','bridge');
+else if(/hollow.to.tuck|tuck.up|reverse crunch|tuck rocks/.test(n))use('hollow','tuck');
+else if(/hollow/.test(n))use(/bent.knee/.test(n)?'tuck':'hollow');
+else if(/dead bug|heel taps/.test(n))use('dead','supine');
+else if(/compression|seated.*lift|tuck support/.test(n))use('seat','seatLift');
+else if(/butterfly/.test(n))use('butterfly');
+else if(/straddle/.test(n)&&!/good morning/.test(n))use('straddle');
+else if(/hamstring stretch|half split/.test(n))use('ham','hamFold');
+else if(/quad stretch/.test(n))use('quadStretch');
+else if(/hip flexor|front split|lunge|ankle knee|calf stretch/.test(n))use('lunge');
+else if(/squat|wall sit|sit to stand|landing/.test(n))use('stand','squat',/wall sit/.test(n)?'wall':'');
+else if(/calf raise|calf isometric|tibialis/.test(n))use('stand','calf');
+else if(/jump/.test(n))use('squat','reach');
+else if(/arabesque/.test(n))use('stand','arabesque');
+else if(/balance|side leg lift|front leg lift|march/.test(n))use('stand','balance');
+else if(/bird dog|single.arm reach/.test(n))use('quad','bird');
+else if(/child pose|kneeling lat/.test(n))use('child');
+else if(/rockback|cat cow|quadruped|bear hover/.test(n))use('quad','child');
+else if(/prone/.test(n))use('prone','proneLift');
+else if(/tabletop/.test(n))use('seat','table');
+else if(/pike hinge|good morning/.test(n))use('stand','hinge');
+else if(/curl|band row|external rotation/.test(n))use('curl','curlUp');
+else if(/pull.apart|chest opener|chest stretch/.test(n))use('wide');
+else if(/wall slide|wall shoulder|overhead|arm swing|shoulder circles/.test(n))use('stand','reach',/wall/.test(n)?'wall':'');
+else if(/breathing/.test(n))use('supine');
+else return '';
+hold=a===b;
+let panel=(key)=>{let p=P[key],pt=i=>p.slice(i*2,i*2+2).join(' '),path=ids=>'<path d="M'+ids.map(pt).join(' L')+'"/>';return '<svg viewBox="0 0 132 132" role="img" aria-label="'+esc(e.n)+' simplified position" style="width:100%;max-height:145px"><path d="M2 117H130" stroke="#b9aa91" stroke-width="1"/>'+(prop==='bar'?'<path d="M25 8H105" stroke="#252522" stroke-width="3"/>':prop==='wall'?'<path d="M8 10V117" stroke="#252522" stroke-width="2"/>':'')+'<g fill="none" stroke="#2446ac" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="'+p[0]+'" cy="'+p[1]+'" r="7"/>'+path([0,1,2])+path([1,3,4])+path([1,5,6])+path([2,7,8])+path([2,9,10])+'</g></svg>'};
+return '<div style="border:1px solid #252522;background:#fffaf0;padding:8px;margin:8px 0"><div class="tag">Movement / '+(hold?'hold':'positions')+'</div><div class="row" style="align-items:center;text-align:center"><div style="flex:1">'+panel(a)+'<small>'+(hold?'Position':'Start')+'</small></div>'+(hold?'':'<b style="color:#c52f24">→</b><div style="flex:1">'+panel(b)+'<small>Next position</small></div>')+'</div><small>Illustrative movement family; follow the written exercise cues.</small></div>'
+}
+
 function muscleVisual(e){let n=e.n.toLowerCase(),stretch=e.k==='Stretching',main=[],support=[];let set=(a,b=[])=>{main=a;support=b};
 if(/breathing/.test(n))set(['trunk']);
 else if(/wrist|finger|forearm extensor/.test(n))set(['forearms']);
@@ -239,7 +329,7 @@ function guideFavourite(i){let e=E[i];if(!e)return;state.savedExercises=state.sa
 function savedLibrary(){let saved=state.savedExercises||[];document.querySelectorAll('#library section').forEach((el,i)=>el.hidden=!saved.includes(E[i].n))}
 
 function helpButton(e){return '<button class="helpbtn" onclick="openExerciseHelp('+E.findIndex(x=>x.n===e.n)+')">How to do this ↗</button>'}
-function openExerciseHelp(i){const e=E[i];if(!e)return;if(tab==='Session'&&running){stop();drawSession()}let d=document.getElementById('exerciseHelp');if(!d){d=document.createElement('dialog');d.id='exerciseHelp';document.body.appendChild(d)}let ladder=ladders.find(l=>l.includes(e.n)),level=ladder?ladder.indexOf(e.n):-1;let query=e.n==='Scapular pulls'?'scapular pull ups':e.n;let tips=e.k==='Stretching'?'Move slowly into mild tension, not pain. Breathe normally; never bounce or force the range.':e.k==='Warm-up'?'Start gently and increase range gradually.':'Use controlled movement and stop before form deteriorates. Stop for pain or dizziness.';d.innerHTML='<div class="tag">'+esc(e.k)+' · '+esc(e.e)+'</div><h2>'+esc(e.n)+'</h2><h3>How to perform</h3><p>'+esc(e.c)+'</p>'+(detailedCues[e.n]?'<ol>'+detailedCues[e.n].map(c=>'<li>'+esc(c)+'</li>').join('')+'</ol>':'')+'<h3>Technique and safety</h3><p>'+tips+'</p>'+(level>0?'<p><b>Easier option:</b> '+esc(ladder[level-1])+'</p>':'')+(ladder&&level<ladder.length-1?'<p><b>Next progression:</b> '+esc(ladder[level+1])+'</p>':'')+muscleVisual(e)+exerciseVisual(e)+guideExtras(e)+'<p><button id="saveExercise">'+((state.savedExercises||[]).includes(e.n)?'★ Saved exercise':'☆ Save exercise')+'</button></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query='+encodeURIComponent(query+' exercise proper form tutorial')+'">Find video demonstrations ↗</a></p><small>External search results are not individually reviewed. Follow the home-safe variation described above, not advanced attempts. Internet required for videos.</small><p><button class="primary" id="closeHelp">Back to training</button></p>'+(tab==='Session'?'<small>Your timer is paused. Start it again when ready.</small>':'');d.querySelector('#saveExercise').onclick=()=>guideFavourite(i);d.querySelector('#closeHelp').onclick=()=>d.close();d.showModal()}
+function openExerciseHelp(i){const e=E[i];if(!e)return;if(tab==='Session'&&running){stop();drawSession()}let d=document.getElementById('exerciseHelp');if(!d){d=document.createElement('dialog');d.id='exerciseHelp';document.body.appendChild(d)}let ladder=ladders.find(l=>l.includes(e.n)),level=ladder?ladder.indexOf(e.n):-1;let query=e.n==='Scapular pulls'?'scapular pull ups':e.n;let tips=e.k==='Stretching'?'Move slowly into mild tension, not pain. Breathe normally; never bounce or force the range.':e.k==='Warm-up'?'Start gently and increase range gradually.':'Use controlled movement and stop before form deteriorates. Stop for pain or dizziness.';d.innerHTML='<div class="tag">'+esc(e.k)+' · '+esc(e.e)+'</div><h2>'+esc(e.n)+'</h2><h3>How to perform</h3><p>'+esc(e.c)+'</p>'+(detailedCues[e.n]?'<ol>'+detailedCues[e.n].map(c=>'<li>'+esc(c)+'</li>').join('')+'</ol>':'')+'<h3>Technique and safety</h3><p>'+tips+'</p>'+(level>0?'<p><b>Easier option:</b> '+esc(ladder[level-1])+'</p>':'')+(ladder&&level<ladder.length-1?'<p><b>Next progression:</b> '+esc(ladder[level+1])+'</p>':'')+muscleVisual(e)+(poseGuide(e)||exerciseVisual(e))+guideExtras(e)+'<p><button id="saveExercise">'+((state.savedExercises||[]).includes(e.n)?'★ Saved exercise':'☆ Save exercise')+'</button></p><p><a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query='+encodeURIComponent(query+' exercise proper form tutorial')+'">Find video demonstrations ↗</a></p><small>External search results are not individually reviewed. Follow the home-safe variation described above, not advanced attempts. Internet required for videos.</small><p><button class="primary" id="closeHelp">Back to training</button></p>'+(tab==='Session'?'<small>Your timer is paused. Start it again when ready.</small>':'');d.querySelector('#saveExercise').onclick=()=>guideFavourite(i);d.querySelector('#closeHelp').onclick=()=>d.close();d.showModal()}
 
 
 state.journal=state.journal||[];
